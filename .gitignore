@@ -1,0 +1,13 @@
+# Local credentials and cache data
+*.env
+cache_sftp.db
+cache_sftp.db-shm
+cache_sftp.db-wal
+
+# Python environment and generated files
+venv/
+__pycache__/
+*.py[cod]
+
+# Local logs
+output.log
