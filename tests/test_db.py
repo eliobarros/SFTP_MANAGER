@@ -28,7 +28,11 @@ class InitDbTests(unittest.TestCase):
             """)
             conn.execute(
                 "INSERT INTO arquivos(caminho, indicadores) VALUES(?, ?)",
-                ("arquivo.csv", "IND1,IND2"),
+                (
+                    "/claro/historico/smp/2026/1/01/processado/rawdata/"
+                    "BASE_PROCESSADA_SMP_IND4aIND7_012026_CLARO.csv.zip",
+                    "IND1,IND2",
+                ),
             )
             conn.execute("""
                 CREATE VIRTUAL TABLE arquivos_fts USING fts5(
@@ -86,6 +90,14 @@ class InitDbTests(unittest.TestCase):
             self.assertIn("idx_ano_mes", index_names)
             self.assertIn("idx_base_lower", index_names)
             self.assertIn("idx_granularidade_lower", index_names)
+            self.assertIn("idx_tipo_tabela", index_names)
+            self.assertIn("idx_nome_tabela", index_names)
+            self.assertEqual(
+                conn.execute(
+                    "SELECT tipo_tabela, nome_tabela FROM arquivos"
+                ).fetchone(),
+                ("Processada", "BASE_PROCESSADA_IND4aIND7_SMP"),
+            )
             conn.execute(
                 "INSERT INTO arquivos(caminho, indicadores) VALUES(?, ?)",
                 ("novo.csv", "IND4"),

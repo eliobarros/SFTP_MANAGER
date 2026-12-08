@@ -1,0 +1,356 @@
+[
+  {
+    "tipo": "Processada",
+    "local": "/prestadora/historico/smp/ano/semestre/mês/processado/rawdata/",
+    "mascara_nome": "BASE_PROCESSADA_IND1aIND3_MMAAAA_PRESTADORA.csv.zip",
+    "nome_tabela": "BASE_PROCESSADA_IND1aIND3"
+  },
+  {
+    "tipo": "Processada",
+    "local": "/prestadora/historico/smp/ano/semestre/mês/inventario/",
+    "mascara_nome": "INVENTARIO_MMAAAA_PRESTADORA.csv.zip",
+    "nome_tabela": "BASE_PROCESSADA_INVENTARIO_SMP"
+  },
+  {
+    "tipo": "Agregada",
+    "local": "/prestadora/historico/smp/ano/semestre/mês/agregado/",
+    "mascara_nome": "BASE_AGREGADA_CELULA_IND1aIND3_MMAAAA_PRESTADORA.csv.zip",
+    "nome_tabela": "BASE_AGREGADA_IND1aIND3_CELULA"
+  },
+  {
+    "tipo": "Agregada",
+    "local": "/prestadora/historico/smp/ano/semestre/mês/agregado/",
+    "mascara_nome": "BASE_AGREGADA_MUNICIPIO_IND1aIND3_MMAAAA_PRESTADORA.csv.zip",
+    "nome_tabela": "BASE_AGREGADA_IND1aIND3_MUNICIPAL"
+  },
+  {
+    "tipo": "Agregada",
+    "local": "/prestadora/historico/smp/ano/semestre/mês/agregado/",
+    "mascara_nome": "BASE_AGREGADA_ZONA_IND1aIND3_MMAAAA_PRESTADORA.csv.zip",
+    "nome_tabela": "BASE_AGREGADA_IND1aIND3_ZONA"
+  },
+  {
+    "tipo": "Indicador",
+    "local": "/prestadora/historico/smp/ano/semestre/mês/agregado/",
+    "mascara_nome": "BASE_INDICADOR_MUNICIPIO_IND1aIND3_MMAAAA_PRESTADORA.csv.zip",
+    "nome_tabela": "BASE_INDICADOR_IND1aIND3_MUNICIPAL"
+  },
+  {
+    "tipo": "Indicador",
+    "local": "/prestadora/historico/smp/ano/semestre/mês/agregado/",
+    "mascara_nome": "BASE_INDICADOR_ZONA_IND1aIND3_MMAAAA_PRESTADORA.csv.zip",
+    "nome_tabela": "BASE_INDICADOR_IND1aIND3_ZONA"
+  },
+  {
+    "tipo": "Processada",
+    "local": "/prestadora/historico/smp/ano/semestre/mês/processado/rawdata/",
+    "mascara_nome": "BASE_PROCESSADA_SMP_IND4aIND7_MMAAAA_PRESTADORA.csv.zip",
+    "nome_tabela": "BASE_PROCESSADA_IND4aIND7_SMP"
+  },
+  {
+    "tipo": "Agregada",
+    "local": "/prestadora/historico/smp/ano/semestre/mês/agregado/",
+    "mascara_nome": "BASE_AGREGADA_M_SMP_IND4aIND7_SJ_MMAAAA_PRESTADORA.csv.zip",
+    "nome_tabela": "BASE_AGREGADA_IND4aIND7_SMP_MUNICIPAL_SJ"
+  },
+  {
+    "tipo": "Agregada",
+    "local": "/prestadora/historico/smp/ano/semestre/mês/agregado/",
+    "mascara_nome": "BASE_AGREGADA_M_SMP_IND4aIND7_MMAAAA_PRESTADORA.csv.zip",
+    "nome_tabela": "BASE_AGREGADA_IND4aIND7_SMP_MUNICIPAL"
+  },
+  {
+    "tipo": "Agregada",
+    "local": "/prestadora/historico/smp/ano/semestre/mês/agregado/",
+    "mascara_nome": "BASE_AGREGADA_Z_SMP_IND4aIND7_SJ_MMAAAA_PRESTADORA.csv.zip",
+    "nome_tabela": "BASE_AGREGADA_IND4aIND7_SMP_ZONA_SJ"
+  },
+  {
+    "tipo": "Agregada",
+    "local": "/prestadora/historico/smp/ano/semestre/mês/agregado/",
+    "mascara_nome": "BASE_AGREGADA_Z_SMP_IND4aIND7_MMAAAA_PRESTADORA.csv.zip",
+    "nome_tabela": "BASE_AGREGADA_IND4aIND7_SMP_ZONA"
+  },
+  {
+    "tipo": "Indicador",
+    "local": "/prestadora/historico/smp/ano/semestre/mês/agregado/",
+    "mascara_nome": "BASE_INDICADOR_SMP_IND4aIND7_SJ_MMAAAA_PRESTADORA.csv.zip",
+    "nome_tabela": "BASE_INDICADOR_IND4aIND7_SMP_SJ"
+  },
+  {
+    "tipo": "Indicador",
+    "local": "/prestadora/historico/smp/ano/semestre/mês/agregado/",
+    "mascara_nome": "BASE_INDICADOR_SMP_IND4aIND7_MMAAAA_PRESTADORA.csv.zip",
+    "nome_tabela": "BASE_INDICADOR_IND4aIND7_SMP"
+  },
+  {
+    "tipo": "Processada",
+    "local": "/prestadora/historico/scm/ano/semestre/mês/processado/rawdata/",
+    "mascara_nome": "BASE_PROCESSADA_SCM_IND4aIND7_MMAAAA_PRESTADORA.csv.zip",
+    "nome_tabela": "BASE_PROCESSADA_IND4aIND7_SCM"
+  },
+  {
+    "tipo": "Agregada",
+    "local": "/prestadora/historico/scm/ano/semestre/mês/agregado/",
+    "mascara_nome": "BASE_AGREGADA_M_SCM_IND4aIND7_SJ_MMAAAA_PRESTADORA.csv.zip",
+    "nome_tabela": "BASE_AGREGADA_IND4aIND7_SCM_MUNICIPAL_SJ"
+  },
+  {
+    "tipo": "Agregada",
+    "local": "/prestadora/historico/scm/ano/semestre/mês/agregado/",
+    "mascara_nome": "BASE_AGREGADA_M_SCM_IND4aIND7_MMAAAA_PRESTADORA.csv.zip",
+    "nome_tabela": "BASE_AGREGADA_IND4aIND7_SCM_MUNICIPAL"
+  },
+  {
+    "tipo": "Agregada",
+    "local": "/prestadora/historico/scm/ano/semestre/mês/agregado/",
+    "mascara_nome": "BASE_AGREGADA_Z_SCM_IND4aIND7_SJ_MMAAAA_PRESTADORA.csv.zip",
+    "nome_tabela": "BASE_AGREGADA_IND4aIND7_SCM_ZONA_SJ"
+  },
+  {
+    "tipo": "Agregada",
+    "local": "/prestadora/historico/scm/ano/semestre/mês/agregado/",
+    "mascara_nome": "BASE_AGREGADA_Z_SCM_IND4aIND7_MMAAAA_PRESTADORA.csv.zip",
+    "nome_tabela": "BASE_AGREGADA_IND4aIND7_SCM_ZONA"
+  },
+  {
+    "tipo": "Indicador",
+    "local": "/prestadora/historico/scm/ano/semestre/mês/agregado/",
+    "mascara_nome": "BASE_INDICADOR_SCM_IND4aIND7_SJ_MMAAAA_PRESTADORA.csv.zip",
+    "nome_tabela": "BASE_INDICADOR_IND4aIND7_SCM_SJ"
+  },
+  {
+    "tipo": "Indicador",
+    "local": "/prestadora/historico/scm/ano/semestre/mês/agregado/",
+    "mascara_nome": "BASE_INDICADOR_SCM_IND4aIND7_MMAAAA_PRESTADORA.csv.zip",
+    "nome_tabela": "BASE_INDICADOR_IND4aIND7_SCM"
+  },
+  {
+    "tipo": "Processada",
+    "local": "/prestadora/historico/SERVIÇO/ano/semestre/mês/processado/rawdata/",
+    "mascara_nome": "BASE_PROCESSADA_SERVIÇO_IND8_MMAAAA_PRESTADORA.csv.zip",
+    "nome_tabela": "BASE_PROCESSADA_IND8"
+  },
+  {
+    "tipo": "Agregada",
+    "local": "/prestadora/historico/SERVIÇO/ano/semestre/mês/agregado/",
+    "mascara_nome": "BASE_AGREGADA_M_SERVIÇO_IND8_MMAAAA_PRESTADORA.csv.zip",
+    "nome_tabela": "BASE_AGREGADA_IND8_MUNICIPIO"
+  },
+  {
+    "tipo": "Agregada",
+    "local": "/prestadora/historico/SERVIÇO/ano/semestre/mês/agregado/",
+    "mascara_nome": "BASE_AGREGADA_Z_SERVIÇO_IND8_MMAAAA_PRESTADORA.csv.zip",
+    "nome_tabela": "BASE_AGREGADA_IND8_ZONA"
+  },
+  {
+    "tipo": "Indicador",
+    "local": "/prestadora/historico/SERVIÇO/ano/semestre/mês/agregado/",
+    "mascara_nome": "BASE_INDICADORES_SERVIÇO_IND8_MMAAAA_PRESTADORA.csv.zip",
+    "nome_tabela": "BASE_INDICADOR_IND8"
+  },
+  {
+    "tipo": "Processada",
+    "local": "/prestadora/historico/multiplo/ano/semestre/mês/processado/rawdata/",
+    "mascara_nome": "BASE_PROCESSADA_INF1_MMAAAA_PRESTADORA.csv.zip",
+    "nome_tabela": "BASE_PROCESSADA_INF1"
+  },
+  {
+    "tipo": "Agregada",
+    "local": "/prestadora/historico/mulitplo/ano/semestre/mês/agregado/",
+    "mascara_nome": "BASE_AGREGADA_MENSAL_INF1_MMAAAA_PRESTADORA.csv.zip",
+    "nome_tabela": "BASE_AGREGADA_INF1_MUNICIPAL"
+  },
+  {
+    "tipo": "Agregada",
+    "local": "/prestadora/historico/mulitplo/ano/semestre/mês/agregado/",
+    "mascara_nome": "BASE_AGREGADA_ZONA_INF1_MMAAAA_PRESTADORA.csv.zip",
+    "nome_tabela": "BASE_AGREGADA_INF1_ZONA"
+  },
+  {
+    "tipo": "Indicador",
+    "local": "/prestadora/historico/mulitplo/ano/semestre/mês/agregado/",
+    "mascara_nome": "BASE_INDICADOR_INF1__MMAAAA_PRESTADORA.csv.zip",
+    "nome_tabela": "BASE_INDICADOR_INF1"
+  },
+  {
+    "tipo": "Processada",
+    "local": "/prestadora/historico/multiplo/ano/semestre/mês/processado/rawdata/",
+    "mascara_nome": "BASE_PROCESSADA_IND9_MMAAAA_PRESTADORA.csv.zip",
+    "nome_tabela": "BASE_PROCESSADA_IND9"
+  },
+  {
+    "tipo": "Agregada",
+    "local": "/prestadora/historico/mulitplo/ano/semestre/mês/agregado/",
+    "mascara_nome": "BASE_AGREGADA_MENSAL_IND9_MMAAAA_PRESTADORA.csv.zip",
+    "nome_tabela": "BASE_AGREGADA_IND9_MUNICIPAL"
+  },
+  {
+    "tipo": "Agregada",
+    "local": "/prestadora/historico/mulitplo/ano/semestre/mês/agregado/",
+    "mascara_nome": "BASE_AGREGADA_ZONA_IND9_MMAAAA_PRESTADORA.csv.zip",
+    "nome_tabela": "BASE_AGREGADA_IND9_ZONA"
+  },
+  {
+    "tipo": "Indicador",
+    "local": "/prestadora/historico/mulitplo/ano/semestre/mês/agregado/",
+    "mascara_nome": "BASE_INDICADOR_IND9_MMAAAA_PRESTADORA.csv.zip",
+    "nome_tabela": "BASE_INDICADOR_IND9"
+  },
+  {
+    "tipo": "Indicador",
+    "local": "/prestadora/historico/mulitplo/ano/semestre/mês/agregado/",
+    "mascara_nome": "BASE_INDICADOR_ZONA_IND9_MMAAAA_PRESTADORA.csv.zip",
+    "nome_tabela": "BASE_INDICADOR_IND9_ZONA"
+  },
+  {
+    "tipo": "Processada",
+    "local": "/prestadora/historico/multiplo/ano/semestre/mês/processado/rawdata/",
+    "mascara_nome": "BASE_PROCESSADA_ACESSOS_IR_MMAAAA_PRESTADORA.csv.zip",
+    "nome_tabela": "BASE_PROCESSADA_ACESSOS_IR"
+  },
+  {
+    "tipo": "Processada",
+    "local": "/prestadora/historico/multiplo/ano/semestre/mês/processado/rawdata/",
+    "mascara_nome": "BASE_PROCESSADA_IR_MMAAAA_PRESTADORA.csv.zip",
+    "nome_tabela": "BASE_PROCESSADA_IR"
+  },
+  {
+    "tipo": "Agregada",
+    "local": "/prestadora/historico/mulitplo/ano/semestre/mês/agregado/",
+    "mascara_nome": "BASE_AGREGADA_MENSAL_IR_MMAAAA_PRESTADORA.csv.zip",
+    "nome_tabela": "BASE_AGREGADA_IR_MENSAL"
+  },
+  {
+    "tipo": "Agregada",
+    "local": "/prestadora/historico/mulitplo/ano/semestre/mês/agregado/",
+    "mascara_nome": "BASE_AGREGADA_MUNICIPAL_ANUAL_IR_MMAAAA_PRESTADORA.csv.zip",
+    "nome_tabela": "BASE_AGREGADA_IR_MUNICIPAL_ANUAL"
+  },
+  {
+    "tipo": "Agregada",
+    "local": "/prestadora/historico/mulitplo/ano/semestre/mês/agregado/",
+    "mascara_nome": "BASE_AGREGADA_NACIONAL_ANUAL_IR_MMAAAA_PRESTADORA.csv.zip",
+    "nome_tabela": "BASE_AGREGADA_IR_NACIONAL_ANUAL"
+  },
+  {
+    "tipo": "Agregada",
+    "local": "/prestadora/historico/mulitplo/ano/semestre/mês/agregado/",
+    "mascara_nome": "BASE_AGREGADA_UF_ANUAL_IR_MMAAAA_PRESTADORA.csv.zip",
+    "nome_tabela": "BASE_AGREGADA_IR_ESTADUAL_ANUAL"
+  },
+  {
+    "tipo": "Indicador",
+    "local": "/prestadora/historico/mulitplo/ano/semestre/mês/agregado/",
+    "mascara_nome": "BASE_INDICADOR_IR_MMAAAA_PRESTADORA.csv.zip",
+    "nome_tabela": "BASE_INDICADOR_IR"
+  },
+  {
+    "tipo": "Processada",
+    "local": "/prestadora/historico/multiplo/ano/semestre/mês/processado/rawdata/",
+    "mascara_nome": "BASE_PROCESSADA_INF2_MMAAAA_PRESTADORA.csv.zip",
+    "nome_tabela": "BASE_PROCESSADA_INF2"
+  },
+  {
+    "tipo": "Agregada",
+    "local": "/prestadora/historico/mulitplo/ano/semestre/mês/agregado/",
+    "mascara_nome": "BASE_AGREGADA_INF2_MMAAAA_PRESTADORA.csv.zip",
+    "nome_tabela": "BASE_AGREGADA_INF2"
+  },
+  {
+    "tipo": "Indicador",
+    "local": "/prestadora/historico/mulitplo/ano/semestre/mês/agregado/",
+    "mascara_nome": "BASE_INDICADOR_INF2_MMAAAA_PRESTADORA.csv.zip",
+    "nome_tabela": "BASE_INDICADOR_INF2"
+  },
+  {
+    "tipo": "Processada",
+    "local": "/prestadora/historico/multiplo/ano/semestre/mês/processado/rawdata/",
+    "mascara_nome": "BASE_PROCESSADA_INF3_MMAAAA_PRESTADORA.csv.zip",
+    "nome_tabela": "BASE_PROCESSADA_INF3"
+  },
+  {
+    "tipo": "Agregada",
+    "local": "/prestadora/historico/mulitplo/ano/semestre/mês/agregado/",
+    "mascara_nome": "BASE_AGREGADA_MENSAL_INF3_MMAAAA_PRESTADORA.csv.zip",
+    "nome_tabela": "BASE_AGREGADA_INF3"
+  },
+  {
+    "tipo": "Agregada",
+    "local": "/prestadora/historico/mulitplo/ano/semestre/mês/agregado/",
+    "mascara_nome": "BASE_AGREGADA_NACIONAL_ANUAL_INF3_MMAAAA_PRESTADORA.csv.zip",
+    "nome_tabela": "BASE_AGREGADA_INF3_NACIONAL_ANUAL"
+  },
+  {
+    "tipo": "Agregada",
+    "local": "/prestadora/historico/mulitplo/ano/semestre/mês/agregado/",
+    "mascara_nome": "BASE_AGREGADA_UF_ANUAL_INF3_MMAAAA_PRESTADORA.csv.zip",
+    "nome_tabela": "BASE_AGREGADA_INF3_ESTADUAL_ANUAL"
+  },
+  {
+    "tipo": "Indicador",
+    "local": "/prestadora/historico/mulitplo/ano/semestre/mês/agregado/",
+    "mascara_nome": "BASE_INDICADOR_INF3_MMAAAA_PRESTADORA.csv.zip",
+    "nome_tabela": "BASE_INDICADOR_INF3"
+  },
+  {
+    "tipo": "Processada",
+    "local": "/prestadora/historico/multiplo/ano/semestre/mês/processado/rawdata/",
+    "mascara_nome": "BASE_PROCESSADA_EXCLUDENTE_MMAAAA_PRESTADORA.csv.zip",
+    "nome_tabela": "BASE_PROCESSADA_EXCLUDENTE"
+  },
+  {
+    "tipo": "Agregada",
+    "local": "/prestadora/historico/mulitplo/ano/semestre/mês/agregado/",
+    "mascara_nome": "BASE_AGREGADA_EXCLUDENTE_MMAAAA_PRESTADORA.csv.zip",
+    "nome_tabela": "BASE_AGREGADA_EXCLUDENTE"
+  },
+  {
+    "tipo": "Processada",
+    "local": "/prestadora/historico/multiplo/ano/semestre/mês/processado/rawdata/",
+    "mascara_nome": "GABARITO_OFERTA_MENSAL_MMAAAA_PRESTADORA.csv.zip",
+    "nome_tabela": "BASE_PROCESSADA_GABARITO_OFERTA"
+  },
+  {
+    "tipo": "Indices_Selos",
+    "local": "/prestadora/historico/multiplo/ano/semestre/mês/processado/rawdata/",
+    "mascara_nome": "BASE_INDICES_SELOS_AAAA_MM_PRESTADORA_Vxx.zip",
+    "nome_tabela": "BASE_INDICES_SELOS"
+  },
+  {
+    "tipo": "Indices_Selos",
+    "local": "/prestadora/historico/multiplo/ano/semestre/mês/processado/rawdata/",
+    "mascara_nome": "BASE_SELO_MUNICIPAL_Sx_AAAA_PRESTADORA_Vxx.zip",
+    "nome_tabela": "BASE_SELO_MUNICIPAL"
+  },
+  {
+    "tipo": "Indices_Selos",
+    "local": "/prestadora/historico/multiplo/ano/semestre/mês/processado/rawdata/",
+    "mascara_nome": "BASE_SELO_ESTADUAL_Sx_AAAA_PRESTADORA_Vxx.zip",
+    "nome_tabela": "BASE_SELO_ESTADUAL"
+  },
+  {
+    "tipo": "Indices_Selos",
+    "local": "/prestadora/historico/multiplo/ano/semestre/mês/processado/rawdata/",
+    "mascara_nome": "BASE_SELO_NACIONAL_Sx_AAAA_PRESTADORA_Vxx.zip",
+    "nome_tabela": "BASE_SELO_NACIONAL"
+  },
+  {
+    "tipo": "Indices_Selos",
+    "local": "/prestadora/historico/multiplo/ano/semestre/mês/processado/rawdata/",
+    "mascara_nome": "BASE_SELO_PARCIAL_MUNICIPAL_Sx_MMAAAA_PRESTADORA_Vxx.zip",
+    "nome_tabela": "BASE_SELO_MUNICIPAL_PARCIAL"
+  },
+  {
+    "tipo": "Indices_Selos",
+    "local": "/prestadora/historico/multiplo/ano/semestre/mês/processado/rawdata/",
+    "mascara_nome": "BASE_SELO_PARCIAL_ESTADUAL_Sx_MMAAAA_PRESTADORA_Vxx.zip",
+    "nome_tabela": "BASE_SELO_ESTADUAL_PARCIAL"
+  },
+  {
+    "tipo": "Indices_Selos",
+    "local": "/prestadora/historico/multiplo/ano/semestre/mês/processado/rawdata/",
+    "mascara_nome": "BASE_SELO_PARCIAL_NACIONAL_Sx_MMAAAA_PRESTADORA_Vxx.zip",
+    "nome_tabela": "BASE_SELO_NACIONAL_PARCIAL"
+  }
+]

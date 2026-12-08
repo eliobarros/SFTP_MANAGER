@@ -3,6 +3,7 @@ import threading
 from queue import Queue, Empty
 from db import get_conn
 from parser import parse_nome, classify_selo
+from table_classifier import classify_table
 from sftp_client import SFTPClient
 from datetime import datetime
 
@@ -44,14 +45,16 @@ def atualizar_status_substituicao(conn, log):
                     PARTITION BY
                         SUBSTR(caminho, 1, LENGTH(caminho) - LENGTH(nome) - 1),
                         prestadora, servico, ano, mes, tipo, subtipo,
-                        indicadores, base, granularidade, janela
+                        indicadores, base, granularidade, janela,
+                        tipo_tabela, nome_tabela
                     ORDER BY data_modificacao DESC, caminho DESC
                 ) as rank,
                 COUNT(*) OVER (
                     PARTITION BY
                         SUBSTR(caminho, 1, LENGTH(caminho) - LENGTH(nome) - 1),
                         prestadora, servico, ano, mes, tipo, subtipo,
-                        indicadores, base, granularidade, janela
+                        indicadores, base, granularidade, janela,
+                        tipo_tabela, nome_tabela
                 ) as total_count
             FROM arquivos
         )
@@ -115,8 +118,8 @@ def run_inventory(cfg, root_path, log, cancel_flag, metrics, start_timestamp=0.0
                 try:
                     conn.executemany("""
                     INSERT OR REPLACE INTO arquivos 
-                    (caminho, nome, servico, tipo, subtipo, prestadora, indicadores, base, granularidade, janela, ano, mes, tamanho, data_modificacao)
-                    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                    (caminho, nome, servico, tipo, subtipo, prestadora, indicadores, base, granularidade, janela, ano, mes, tamanho, data_modificacao, tipo_tabela, nome_tabela)
+                    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
                     """, batch)
                     conn.commit()
                 except Exception as e:
@@ -129,8 +132,8 @@ def run_inventory(cfg, root_path, log, cancel_flag, metrics, start_timestamp=0.0
             try:
                 conn.executemany("""
                 INSERT OR REPLACE INTO arquivos 
-                (caminho, nome, servico, tipo, subtipo, prestadora, indicadores, base, granularidade, janela, ano, mes, tamanho, data_modificacao)
-                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                (caminho, nome, servico, tipo, subtipo, prestadora, indicadores, base, granularidade, janela, ano, mes, tamanho, data_modificacao, tipo_tabela, nome_tabela)
+                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
                 """, batch)
                 conn.commit()
             except Exception:
@@ -177,6 +180,8 @@ def run_inventory(cfg, root_path, log, cancel_flag, metrics, start_timestamp=0.0
                             continue
 
                         servico, tipo, subtipo, prestadora, indicadores, ano, mes, base, gran, janela = parse_nome(item.filename, full_path)
+                        table_classification = classify_table(item.filename, full_path)
+                        tipo_tabela, nome_tabela = table_classification or (None, None)
                         selo = classify_selo(full_path)
 
                         # Se for um selo, representamos como base='selo' e granularidade apropriada
@@ -207,7 +212,9 @@ def run_inventory(cfg, root_path, log, cancel_flag, metrics, start_timestamp=0.0
                             ano,
                             mes,
                             item.st_size,
-                            mtime_str
+                            mtime_str,
+                            tipo_tabela,
+                            nome_tabela
                         ))
 
             except Exception as e:

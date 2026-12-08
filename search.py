@@ -72,7 +72,7 @@ def search_files(filters, limit=50000):
     conn.execute("PRAGMA temp_store = MEMORY;")
     conn.execute("PRAGMA query_only = TRUE;")
 
-    query = "SELECT a.caminho, a.servico, a.tipo, a.subtipo, a.indicadores, a.ano, a.mes, a.data_modificacao, a.status_entrega, a.base, a.granularidade, a.janela, a.tamanho FROM arquivos a"
+    query = "SELECT a.caminho, a.servico, a.tipo, a.subtipo, a.indicadores, a.ano, a.mes, a.data_modificacao, a.status_entrega, a.base, a.granularidade, a.janela, a.tipo_tabela, a.nome_tabela, a.tamanho FROM arquivos a"
     params = []
 
     indicador = filters.get("indicador")
@@ -110,6 +110,7 @@ def search_files(filters, limit=50000):
 
     add_filter("servico", filters.get("servico"))
     add_filter("tipo", filters.get("tipo"))
+    add_filter("tipo_tabela", filters.get("tipo_tabela"), lowercase=True)
     # Tratamento especial para subtipo: se usuário escolher 'NÃO_PROCESSADO' (ou variantes),
     # muitos registros podem ter subtipo vazio no banco; nesse caso aplicamos filtro pós-query.
     subtipo_filter_raw = filters.get("subtipo")
@@ -167,7 +168,8 @@ def search_files(filters, limit=50000):
         campos_texto = [
             "a.caminho", "a.nome", "a.servico", "a.tipo", "a.subtipo",
             "a.prestadora", "a.indicadores", "a.ano", "a.mes",
-            "a.status_entrega", "a.base", "a.granularidade", "a.janela"
+            "a.status_entrega", "a.base", "a.granularidade", "a.janela",
+            "a.tipo_tabela", "a.nome_tabela"
         ]
         cond = " OR ".join(f"{c} LIKE ?" for c in campos_texto)
         query += f" AND ({cond})"
@@ -323,7 +325,9 @@ def export_all(chunk_callback=None, chunk_size=50_000):
             status_entrega,
             base,
             granularidade,
-            janela
+            janela,
+            tipo_tabela,
+            nome_tabela
         FROM arquivos
         ORDER BY caminho
         LIMIT ? OFFSET ?

@@ -76,6 +76,14 @@ Filtros disponíveis:
 - Mês (multi)
 - Indicadores (texto parcial)
 
+### 📌 Classificação de tabelas
+
+O inventário identifica o tipo e o nome da tabela com base no diretório SFTP e na
+máscara do nome do arquivo. O catálogo em `table_catalog.json` contém as
+classificações Processada, Agregada, Indicador e Indices_Selos. Os campos são
+persistidos no cache, exibidos nos resultados e exportados; a atualização do
+cache existente é feita automaticamente na primeira inicialização.
+
 ---
 
 ### 📌 5. Download

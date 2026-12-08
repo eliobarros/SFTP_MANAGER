@@ -1,4 +1,5 @@
 import sqlite3
+from table_classifier import classify_table
 
 DB_FILE = "cache_sftp.db"
 
@@ -32,7 +33,9 @@ def init_db():
         status_entrega TEXT,
         base TEXT,
         granularidade TEXT,
-        janela TEXT
+        janela TEXT,
+        tipo_tabela TEXT,
+        nome_tabela TEXT
     )
     """)
     
@@ -49,6 +52,10 @@ def init_db():
             conn.execute("ALTER TABLE arquivos ADD COLUMN granularidade TEXT")
         if "janela" not in columns:
             conn.execute("ALTER TABLE arquivos ADD COLUMN janela TEXT")
+        if "tipo_tabela" not in columns:
+            conn.execute("ALTER TABLE arquivos ADD COLUMN tipo_tabela TEXT")
+        if "nome_tabela" not in columns:
+            conn.execute("ALTER TABLE arquivos ADD COLUMN nome_tabela TEXT")
             
         # Colunas legadas
         if "data_modificacao" not in columns:
@@ -100,6 +107,14 @@ def init_db():
     search_indexes = (
         ("idx_search_tipo", "CREATE INDEX idx_search_tipo ON arquivos(tipo)"),
         (
+            "idx_tipo_tabela",
+            "CREATE INDEX idx_tipo_tabela ON arquivos(tipo_tabela)",
+        ),
+        (
+            "idx_nome_tabela",
+            "CREATE INDEX idx_nome_tabela ON arquivos(nome_tabela)",
+        ),
+        (
             "idx_filtros_classificacao",
             "CREATE INDEX idx_filtros_classificacao "
             "ON arquivos (servico, tipo, subtipo, prestadora, ano, mes)",
@@ -135,6 +150,28 @@ def init_db():
         conn.execute("INSERT INTO arquivos_fts(arquivos_fts) VALUES('rebuild')")
         conn.execute(
             "INSERT INTO app_metadata(key, value) VALUES('indicadores_fts_v1', '1')"
+        )
+
+    table_catalog_migrated = conn.execute(
+        "SELECT 1 FROM app_metadata WHERE key = 'table_classifier_v1'"
+    ).fetchone()
+    if not table_catalog_migrated:
+        paths = conn.execute("SELECT caminho FROM arquivos").fetchall()
+        classified = []
+        for (path,) in paths:
+            result = classify_table(path, path)
+            if result:
+                tipo_tabela, nome_tabela = result
+                classified.append((tipo_tabela, nome_tabela, path))
+        if classified:
+            conn.executemany(
+                "UPDATE arquivos SET tipo_tabela = ?, nome_tabela = ? "
+                "WHERE caminho = ?",
+                classified,
+            )
+        conn.execute(
+            "INSERT INTO app_metadata(key, value) "
+            "VALUES('table_classifier_v1', '1')"
         )
     
     conn.commit()

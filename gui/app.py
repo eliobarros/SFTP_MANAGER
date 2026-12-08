@@ -19,6 +19,7 @@ from search import search_files
 from download import download_files
 from dashboard import summarize_search_results
 from download_queue import PersistentDownloadQueue
+from table_classifier import TABLE_TYPES
 import threading
 import os
 
@@ -629,7 +630,7 @@ class App:
 
             self.filter_vars[key] = lb
 
-        for col in range(12):
+        for col in range(13):
             top_frame.grid_columnconfigure(col, weight=1)
 
         prestadoras = [
@@ -657,17 +658,18 @@ class App:
         create_listbox(top_frame, "Base", ["agregada", "indicador", "indice", "processada", "SELO"], "base", col=7)
         create_listbox(top_frame, "Granularidade", ["municipal", "estadual", "nacional", "zona", "celula"], "granularidade", col=8, sort=False)
         create_listbox(top_frame, "Janela", ["Sim", "Não"], "janela", col=9)
+        create_listbox(top_frame, "Tipo de Tabela", TABLE_TYPES, "tipo_tabela", col=10)
 
         status_items = ["Régua 1", "Régua 2", "Fora Régua"]
-        create_listbox(top_frame, "Status Entrega", status_items, "status_entrega", col=10)
+        create_listbox(top_frame, "Status Entrega", status_items, "status_entrega", col=11)
 
         btn_frame = ttk.Frame(top_frame)
-        btn_frame.grid(row=1, column=11, padx=15, pady=(30, 10), sticky="nsew")
+        btn_frame.grid(row=1, column=12, padx=15, pady=(30, 10), sticky="nsew")
         self.btn_buscar = ttk.Button(btn_frame, text="BUSCAR", command=self.buscar, style="Search.TButton")
         self.btn_buscar.pack(fill="x")
 
         busca_frame = ttk.Frame(top_frame)
-        busca_frame.grid(row=2, column=0, columnspan=12, sticky="ew", padx=5, pady=(2, 6))
+        busca_frame.grid(row=2, column=0, columnspan=13, sticky="ew", padx=5, pady=(2, 6))
         ttk.Label(busca_frame, text="Busca Livre:", font=("", 9, "bold")).pack(side="left", padx=(0, 8))
         self.busca_livre_var = tk.StringVar()
         self.busca_livre_entry = ttk.Entry(busca_frame, textvariable=self.busca_livre_var, width=60)
@@ -675,7 +677,11 @@ class App:
         self.busca_livre_entry.bind("<Return>", lambda e: self.buscar())
         ttk.Button(busca_frame, text="Limpar", command=lambda: self.busca_livre_var.set(""), width=8).pack(side="left", padx=(6, 0))
 
-        cols = ("marcado", "caminho", "servico", "tipo", "base", "gran", "jan", "ano", "mes", "status", "mtime", "tamanho_kb")
+        cols = (
+            "marcado", "caminho", "servico", "tipo", "base", "gran", "jan",
+            "ano", "mes", "status", "mtime", "tamanho_kb", "tipo_tabela",
+            "nome_tabela",
+        )
         results_area = ttk.Frame(bottom_frame)
         results_area.pack(fill="both", expand=True)
         tree_frame = ttk.Frame(results_area)
@@ -689,6 +695,8 @@ class App:
             if c == "gran": label = "Granularidade"
             if c == "jan": label = "Janela"
             if c == "tamanho_kb": label = "Tamanho (KB)"
+            if c == "tipo_tabela": label = "Tipo de Tabela"
+            if c == "nome_tabela": label = "Nome da Tabela"
             anchor = "w" if c == "caminho" else "center"
             heading_command = self._toggle_all_filtered if c == "marcado" else lambda col=c: self._sort_treeview(col)
             self.tree.heading(c, text=label, command=heading_command, anchor="center")
@@ -697,13 +705,15 @@ class App:
         self.tree.bind("<Button-1>", self._toggle_row_checkbox)
 
         tree_vsb = ttk.Scrollbar(tree_frame, orient=tk.VERTICAL, command=self.tree.yview, style="Vertical.TScrollbar")
-        self.tree.configure(yscrollcommand=tree_vsb.set)
+        tree_hsb = ttk.Scrollbar(tree_frame, orient=tk.HORIZONTAL, command=self.tree.xview)
+        self.tree.configure(yscrollcommand=tree_vsb.set, xscrollcommand=tree_hsb.set)
 
         # Zebra stripes — tonalidades sutis de cinza escuro
         self.tree.tag_configure("oddrow",  background="#1e1e1e", foreground="#d4d4d4")
         self.tree.tag_configure("evenrow", background="#272727", foreground="#d4d4d4")
         self.tree.tag_configure("checkedrow", background="#FFD700", foreground="#1e1e1e")
 
+        tree_hsb.pack(side="bottom", fill="x")
         self.tree.pack(side="left", fill="both", expand=True)
         tree_vsb.pack(side="right", fill="y")
         self._build_dashboard_sidebar(results_area)
@@ -1047,7 +1057,7 @@ class App:
             if selecionados:
                 if key == "prestadora":
                     filtros[key] = [p.lower() for p in selecionados]
-                elif key in ["servico", "tipo", "subtipo"]:
+                elif key in ["servico", "tipo", "subtipo", "tipo_tabela"]:
                     filtros[key] = [s.upper().replace('Ú', 'U') for s in selecionados]
                 elif key in ["base", "granularidade"]:
                     filtros[key] = [s.lower() for s in selecionados]
@@ -1109,7 +1119,9 @@ class App:
                             sv("mes"),
                             sv("status_entrega"),
                             sv("data_modificacao"),
-                            tamanho_mb
+                            tamanho_mb,
+                            sv("tipo_tabela"),
+                            sv("nome_tabela")
                         ), tags=(row_tag,))
                     
                     if end_idx < len(df):
