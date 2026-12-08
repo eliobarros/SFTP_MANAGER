@@ -3,6 +3,7 @@
 cache_sftp.db
 cache_sftp.db-shm
 cache_sftp.db-wal
+download_queue.json
 
 # Python environment and generated files
 venv/

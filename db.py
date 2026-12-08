@@ -96,6 +96,38 @@ def init_db():
         value TEXT NOT NULL
     )
     """)
+
+    search_indexes = (
+        ("idx_search_tipo", "CREATE INDEX idx_search_tipo ON arquivos(tipo)"),
+        (
+            "idx_filtros_classificacao",
+            "CREATE INDEX idx_filtros_classificacao "
+            "ON arquivos (servico, tipo, subtipo, prestadora, ano, mes)",
+        ),
+        ("idx_prestadora", "CREATE INDEX idx_prestadora ON arquivos(prestadora)"),
+        (
+            "idx_prestadora_ano",
+            "CREATE INDEX idx_prestadora_ano "
+            "ON arquivos (LOWER(prestadora), ano)",
+        ),
+        ("idx_ano_mes", "CREATE INDEX idx_ano_mes ON arquivos (ano, mes)"),
+        ("idx_base_lower", "CREATE INDEX idx_base_lower ON arquivos (LOWER(base))"),
+        (
+            "idx_granularidade_lower",
+            "CREATE INDEX idx_granularidade_lower "
+            "ON arquivos (LOWER(granularidade))",
+        ),
+    )
+    for index_name, create_sql in search_indexes:
+        existing_index = conn.execute(
+            "SELECT tbl_name FROM sqlite_master "
+            "WHERE type = 'index' AND name = ?",
+            (index_name,),
+        ).fetchone()
+        if existing_index and existing_index[0] != "arquivos":
+            conn.execute(f'DROP INDEX "{index_name}"')
+        conn.execute(create_sql.replace("CREATE INDEX ", "CREATE INDEX IF NOT EXISTS ", 1))
+
     fts_indexed = conn.execute(
         "SELECT 1 FROM app_metadata WHERE key = 'indicadores_fts_v1'"
     ).fetchone()

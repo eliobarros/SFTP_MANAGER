@@ -17,6 +17,8 @@ from config import load_config, save_config
 from inventory import run_inventory
 from search import search_files
 from download import download_files
+from dashboard import summarize_search_results
+from download_queue import PersistentDownloadQueue
 import threading
 import os
 
@@ -108,6 +110,13 @@ class App:
         self.cfg = load_config()
         self.metrics = Metrics()
         self.cancel_flag = {"cancel": False}
+        self.download_pause_event = threading.Event()
+        self.download_runner = None
+        self.download_running = False
+        self.download_queue = PersistentDownloadQueue()
+        self.download_queue_rows = {}
+        self.download_queue_data = {}
+        self.download_item_controls = {}
         self.search_status_var = tk.StringVar(value="")
 
         self.tabs = ttk.Notebook(root)
@@ -116,12 +125,240 @@ class App:
         self.build_search_tab()
         self.build_inventory_tab()
         self.build_config_tab()
+        self.build_download_queue_tab()
 
         self.metrics_var = tk.StringVar()
         ttk.Label(root, textvariable=self.metrics_var).pack(fill="x")
 
         self.update_metrics()
         self.atualizar_stats(force_recount=True)
+        self.root.protocol("WM_DELETE_WINDOW", self._close_app)
+        self.root.after(1000, self._resume_persistent_downloads)
+
+    @staticmethod
+    def _format_download_bytes(value):
+        value = float(value or 0)
+        for unit in ("B", "KB", "MB", "GB", "TB"):
+            if value < 1024 or unit == "TB":
+                return f"{value:.1f} {unit}"
+            value /= 1024
+
+    def _queue_key(self, remote_path, destination):
+        return f"{destination}\0{remote_path}"
+
+    def _download_bar(self, transferred, total):
+        percent = (transferred / total * 100) if total else 0
+        filled = int(percent / 10)
+        return f"{'█' * filled}{'░' * (10 - filled)} {percent:.0f}%"
+
+    def _refresh_download_queue_ui(self):
+        records = self.download_queue.pending()
+        if not hasattr(self, "queue_rows_frame"):
+            return
+        for child in self.queue_rows_frame.winfo_children():
+            child.destroy()
+        self.download_queue_rows.clear()
+        self.download_queue_data.clear()
+        for record in records:
+            remote = record.get("remote_path", "")
+            destination = record.get("destination", "")
+            key = self._queue_key(remote, destination)
+            self.download_queue_data[key] = {
+                "remote": remote, "destination": destination,
+                "status": "Aguardando", "transferred": 0, "total": 0,
+                "speed": 0, "connections": 0,
+            }
+            self._insert_queue_row(key)
+        self._update_download_overall()
+
+    def _ensure_download_queue_rows(self, paths, destination):
+        for remote in paths:
+            key = self._queue_key(remote, destination)
+            if key not in self.download_queue_data:
+                self.download_queue_data[key] = {
+                    "remote": remote, "destination": destination,
+                    "status": "Aguardando", "transferred": 0, "total": 0,
+                    "speed": 0, "connections": 0,
+                }
+                self._insert_queue_row(key)
+        self._update_download_overall()
+
+    def _insert_queue_row(self, key):
+        item = self.download_queue_data[key]
+        from download import DownloadItemControl
+        control = self.download_item_controls.setdefault(key, DownloadItemControl())
+        row = ttk.Frame(self.queue_rows_frame)
+        row.pack(fill="x", pady=1)
+        labels = {}
+        for name, width in (("arquivo", 72), ("status", 13), ("tamanho", 12), ("progresso", 19), ("velocidade", 12), ("conexoes", 10)):
+            if name == "progresso":
+                label = ttk.Progressbar(row, orient="horizontal", mode="determinate", length=140, maximum=100)
+            else:
+                label = ttk.Label(row, width=width, anchor="w" if name == "arquivo" else "center")
+            label.pack(side="left", padx=2)
+            labels[name] = label
+        pause = ttk.Button(row, text="\u23f8", width=3, command=lambda k=key: self.pause_download_item(k))
+        pause.pack(side="left", padx=2)
+        resume = ttk.Button(row, text="\u25b6", width=3, command=lambda k=key: self.resume_download_item(k), state="disabled")
+        resume.pack(side="left", padx=2)
+        cancel = ttk.Button(row, text="\u2716", width=3, command=lambda k=key: self.cancel_download_item(k))
+        cancel.pack(side="left", padx=2)
+        self.download_queue_rows[key] = {"labels": labels, "pause": pause, "resume": resume, "cancel": cancel}
+        self._render_queue_row(key)
+
+    def _download_item_progress(self, remote, local_path, status, transferred, total, speed, connections):
+        key_candidates = [
+            key for key, item in self.download_queue_data.items()
+            if item["remote"] == remote and os.path.normcase(os.path.dirname(os.path.abspath(local_path))) ==
+            os.path.normcase(os.path.abspath(item["destination"]))
+        ]
+        if not key_candidates:
+            return
+        key = key_candidates[0]
+        item = self.download_queue_data[key]
+        item.update(status=status, transferred=transferred, total=total, speed=speed, connections=connections)
+        if status == "Cancelado":
+            self.download_queue.mark_completed([remote], item["destination"])
+        self._render_queue_row(key)
+        self._update_download_overall()
+
+    def _render_queue_row(self, key):
+        item = self.download_queue_data[key]
+        widgets = self.download_queue_rows.get(key)
+        if not widgets:
+            return
+        labels = widgets["labels"]
+        labels["arquivo"]["text"] = os.path.basename(item["remote"])
+        labels["status"]["text"] = item["status"]
+        labels["tamanho"]["text"] = self._format_download_bytes(item["total"])
+        labels["progresso"]["value"] = (item["transferred"] / item["total"] * 100) if item["total"] else 0
+        labels["velocidade"]["text"] = self._format_download_bytes(item["speed"]) + "/s"
+        labels["conexoes"]["text"] = str(item["connections"])
+        active = item["status"] == "Baixando"
+        paused = item["status"] == "Pausado"
+        done = item["status"] in ("Conferido", "Cancelado", "Falhou")
+        widgets["pause"]["state"] = "normal" if active else "disabled"
+        widgets["resume"]["state"] = "normal" if paused else "disabled"
+        widgets["cancel"]["state"] = "disabled" if done else "normal"
+
+    def _update_download_overall(self):
+        items = list(self.download_queue_data.values())
+        total = sum(item["total"] for item in items)
+        transferred = sum(min(item["transferred"], item["total"]) for item in items)
+        percent = transferred / total * 100 if total else 0
+        if hasattr(self, "download_overall_progress"):
+            self.download_overall_progress["value"] = percent
+            self.download_overall_label["text"] = f"Progresso geral: {percent:.0f}% ({len(items)} arquivo(s))"
+            self.download_queue_status.set(
+                f"{len(items)} arquivo(s) | {sum(item['status'] == 'Conferido' for item in items)} conferido(s)"
+                if items else "Nenhum download na fila"
+            )
+
+    def _update_queue_connection_stats(self, speed, connections):
+        # O rodapé usa o mesmo valor instantâneo exibido nas linhas.
+        line_speed = sum(item["speed"] for item in self.download_queue_data.values())
+        self._update_dl_stats(line_speed, connections)
+        if hasattr(self, "download_overall_label"):
+            current = self.download_overall_label["text"].split(" | ")[0]
+            self.download_overall_label["text"] = (
+                f"{current} | Velocidade: {self._format_download_bytes(line_speed)}/s"
+                f" | Conexões ativas: {connections}"
+            )
+
+    def _start_item_controls(self):
+        if self.download_runner and not self.download_running:
+            self.download_pause_event.clear()
+            self.download_running = True
+            threading.Thread(target=self.download_runner, daemon=True).start()
+
+    def pause_download_item(self, key):
+        control = self.download_item_controls.get(key)
+        if control:
+            control.pause_event.set()
+            self._download_item_progress(
+                self.download_queue_data[key]["remote"],
+                os.path.join(self.download_queue_data[key]["destination"], os.path.basename(self.download_queue_data[key]["remote"])),
+                "Pausado", self.download_queue_data[key]["transferred"], self.download_queue_data[key]["total"], 0, 0
+            )
+
+    def resume_download_item(self, key):
+        control = self.download_item_controls.get(key)
+        if control:
+            control.pause_event.clear()
+            self._start_item_controls()
+
+    def cancel_download_item(self, key):
+        control = self.download_item_controls.get(key)
+        if control:
+            control.cancel_event.set()
+            if not self.download_running:
+                item = self.download_queue_data[key]
+                self.download_queue.mark_completed([item["remote"]], item["destination"])
+                self._refresh_download_queue_ui()
+
+    def cancel_all_downloads(self):
+        for control in self.download_item_controls.values():
+            control.cancel_event.set()
+        self.download_pause_event.set()
+        if not self.download_running:
+            self._refresh_download_queue_ui()
+
+    def build_download_queue_tab(self):
+        tab = ttk.Frame(self.tabs)
+        self.tabs.add(tab, text="Fila de Downloads")
+
+        header = ttk.Frame(tab, padding=8)
+        header.pack(fill="x")
+        self.download_queue_status = tk.StringVar(value="Nenhum download na fila")
+        ttk.Label(header, textvariable=self.download_queue_status, font=("", 10, "bold")).pack(side="left")
+        ttk.Button(header, text="Atualizar", command=self._refresh_download_queue_ui).pack(side="right")
+
+        frame = ttk.Frame(tab, padding=(8, 0, 8, 8))
+        frame.pack(fill="both", expand=True)
+        headings = ("Arquivo", "Status", "Tamanho", "Progresso", "Velocidade", "Conexões do arquivo", "Ações")
+        header_row = ttk.Frame(frame)
+        header_row.pack(fill="x")
+        for title, width in zip(headings, (72, 13, 12, 19, 12, 10, 28)):
+            ttk.Label(header_row, text=title, width=width, anchor="center").pack(side="left", padx=2)
+        canvas = tk.Canvas(frame, bg=self._BG_MAIN, highlightthickness=0)
+        scrollbar = ttk.Scrollbar(frame, orient=tk.VERTICAL, command=canvas.yview, style="Vertical.TScrollbar")
+        self.queue_rows_frame = ttk.Frame(canvas)
+        self.queue_rows_frame.bind("<Configure>", lambda e: canvas.configure(scrollregion=canvas.bbox("all")))
+        canvas.create_window((0, 0), window=self.queue_rows_frame, anchor="nw")
+        canvas.configure(yscrollcommand=scrollbar.set)
+        canvas.pack(side="left", fill="both", expand=True)
+        scrollbar.pack(side="right", fill="y")
+        global_controls = ttk.Frame(tab, padding=(8, 0, 8, 4))
+        global_controls.pack(fill="x")
+        self.dl_connections_var = tk.IntVar(value=4)
+        ttk.Label(global_controls, text="Limite de conexões:").pack(side="left", padx=(0, 4))
+        ttk.Spinbox(
+            global_controls, from_=1, to=16, width=3,
+            textvariable=self.dl_connections_var
+        ).pack(side="left", padx=(0, 12))
+        self.dl_segments_var = tk.IntVar(value=4)
+        ttk.Label(global_controls, text="Seções por arquivo:").pack(side="left", padx=(0, 4))
+        ttk.Spinbox(
+            global_controls, from_=1, to=16, width=3,
+            textvariable=self.dl_segments_var
+        ).pack(side="left", padx=(0, 12))
+        self.queue_pause_button = ttk.Button(global_controls, text="\u23f8 Todos", command=self.pause_download)
+        self.queue_pause_button.pack(side="left", padx=(0, 5))
+        self.queue_resume_button = ttk.Button(global_controls, text="\u25b6 Todos", command=self.resume_download, state="disabled")
+        self.queue_resume_button.pack(side="left", padx=(0, 5))
+        self.queue_cancel_button = ttk.Button(global_controls, text="\u2716 Todos", command=self.cancel_all_downloads)
+        self.queue_cancel_button.pack(side="left", padx=(0, 12))
+        self.queue_stats_label = ttk.Label(global_controls, text="Velocidade: 0 B/s | Conexões ativas: 0")
+        self.queue_stats_label.pack(side="left")
+        self.dl_stats_label = self.queue_stats_label
+
+        footer = ttk.Frame(tab, padding=8)
+        footer.pack(fill="x")
+        self.download_overall_label = ttk.Label(footer, text="Progresso geral: 0%")
+        self.download_overall_label.pack(anchor="w")
+        self.download_overall_progress = ttk.Progressbar(footer, orient="horizontal", mode="determinate", maximum=100)
+        self.download_overall_progress.pack(fill="x", pady=(3, 0))
+        self._refresh_download_queue_ui()
 
     # =========================
     # CONEXÃO
@@ -438,21 +675,26 @@ class App:
         self.busca_livre_entry.bind("<Return>", lambda e: self.buscar())
         ttk.Button(busca_frame, text="Limpar", command=lambda: self.busca_livre_var.set(""), width=8).pack(side="left", padx=(6, 0))
 
-        cols = ("caminho", "servico", "tipo", "base", "gran", "jan", "ano", "mes", "status", "mtime", "tamanho_kb")
-        tree_frame = ttk.Frame(bottom_frame)
-        tree_frame.pack(fill="both", expand=True)
+        cols = ("marcado", "caminho", "servico", "tipo", "base", "gran", "jan", "ano", "mes", "status", "mtime", "tamanho_kb")
+        results_area = ttk.Frame(bottom_frame)
+        results_area.pack(fill="both", expand=True)
+        tree_frame = ttk.Frame(results_area)
+        tree_frame.pack(side="left", fill="both", expand=True)
 
         self.tree = ttk.Treeview(tree_frame, columns=cols, show="headings", style="Custom.Treeview")
         for c in cols:
-            label = c.capitalize()
+            label = "☐" if c == "marcado" else c.capitalize()
             if c == "mtime": label = "Data Modificação"
             if c == "status": label = "Status Entrega"
             if c == "gran": label = "Granularidade"
             if c == "jan": label = "Janela"
             if c == "tamanho_kb": label = "Tamanho (KB)"
             anchor = "w" if c == "caminho" else "center"
-            self.tree.heading(c, text=label, command=lambda col=c: self._sort_treeview(col), anchor="center")
-            self.tree.column(c, width=80, minwidth=50, anchor=anchor, stretch=True)
+            heading_command = self._toggle_all_filtered if c == "marcado" else lambda col=c: self._sort_treeview(col)
+            self.tree.heading(c, text=label, command=heading_command, anchor="center")
+            self.tree.column(c, width=38 if c == "marcado" else 80, minwidth=38 if c == "marcado" else 50, anchor=anchor, stretch=c != "marcado")
+
+        self.tree.bind("<Button-1>", self._toggle_row_checkbox)
 
         tree_vsb = ttk.Scrollbar(tree_frame, orient=tk.VERTICAL, command=self.tree.yview, style="Vertical.TScrollbar")
         self.tree.configure(yscrollcommand=tree_vsb.set)
@@ -460,9 +702,11 @@ class App:
         # Zebra stripes — tonalidades sutis de cinza escuro
         self.tree.tag_configure("oddrow",  background="#1e1e1e", foreground="#d4d4d4")
         self.tree.tag_configure("evenrow", background="#272727", foreground="#d4d4d4")
+        self.tree.tag_configure("checkedrow", background="#FFD700", foreground="#1e1e1e")
 
         self.tree.pack(side="left", fill="both", expand=True)
         tree_vsb.pack(side="right", fill="y")
+        self._build_dashboard_sidebar(results_area)
 
         self.search_status_label = ttk.Label(bottom_frame, textvariable=self.search_status_var, foreground="#9CDCFE", anchor="w")
         self.search_status_label.pack(fill="x", padx=5, pady=(0, 2))
@@ -481,6 +725,210 @@ class App:
         self.dl_label.pack(side="top", anchor="w")
         self.dl_progress = ttk.Progressbar(self.dl_frame, orient="horizontal", mode="determinate")
         self.dl_progress.pack(fill="x", pady=2)
+        controls = ttk.Frame(self.dl_frame)
+        controls.pack(fill="x")
+        self.dl_stats_label = ttk.Label(controls, text="Velocidade: 0 B/s | Conexões ativas: 0")
+        self.dl_stats_label.pack(side="left")
+
+    def _build_dashboard_sidebar(self, parent):
+        panel = tk.Frame(
+            parent,
+            bg=self._BG_WIDGET,
+            width=260,
+            padx=10,
+            pady=10,
+            highlightthickness=1,
+            highlightbackground="#3a3a3a",
+        )
+        panel.pack(side="right", fill="y", padx=(8, 0))
+        panel.pack_propagate(False)
+
+        tk.Label(
+            panel,
+            text="PAINEL BI",
+            bg=self._BG_WIDGET,
+            fg=self._ACCENT_CYAN,
+            font=("Segoe UI", 11, "bold"),
+        ).pack(anchor="w")
+        tk.Label(
+            panel,
+            text="Resumo da busca atual",
+            bg=self._BG_WIDGET,
+            fg=self._FG_MAIN,
+            font=("Segoe UI", 8),
+        ).pack(anchor="w", pady=(1, 8))
+
+        self.dashboard_total_var = tk.StringVar(value="—")
+        self.dashboard_size_var = tk.StringVar(value="—")
+        self.dashboard_date_var = tk.StringVar(value="—")
+
+        self._build_dashboard_metric(panel, "RESULTADOS ANALISADOS", self.dashboard_total_var)
+        self._build_dashboard_metric(panel, "VOLUME ANALISADO", self.dashboard_size_var)
+        self._build_dashboard_metric(
+            panel, "MODIFICAÇÃO MAIS RECENTE", self.dashboard_date_var
+        )
+
+        self.dashboard_status_var = tk.StringVar(
+            value="Faça uma busca para atualizar os indicadores."
+        )
+        tk.Label(
+            panel,
+            textvariable=self.dashboard_status_var,
+            bg=self._BG_WIDGET,
+            fg="#858585",
+            font=("Segoe UI", 8),
+            anchor="w",
+            justify="left",
+            wraplength=230,
+        ).pack(fill="x", pady=(5, 6))
+
+        chart_frame = tk.Frame(panel, bg=self._BG_WIDGET)
+        chart_frame.pack(fill="both", expand=True)
+        self.dashboard_chart = tk.Canvas(
+            chart_frame,
+            bg=self._BG_WIDGET,
+            highlightthickness=0,
+            height=330,
+            yscrollincrement=20,
+        )
+        chart_scrollbar = ttk.Scrollbar(
+            chart_frame,
+            orient="vertical",
+            command=self.dashboard_chart.yview,
+            style="Vertical.TScrollbar",
+        )
+        self.dashboard_chart.configure(yscrollcommand=chart_scrollbar.set)
+        self.dashboard_chart.pack(side="left", fill="both", expand=True)
+        chart_scrollbar.pack(side="right", fill="y")
+        self.dashboard_chart.bind("<Configure>", self._draw_dashboard_charts)
+        self.dashboard_chart.bind(
+            "<MouseWheel>",
+            lambda event: self.dashboard_chart.yview_scroll(
+                int(-event.delta / 120), "units"
+            ),
+        )
+        self.dashboard_data = None
+
+    def _build_dashboard_metric(self, parent, title, value_var):
+        card = tk.Frame(parent, bg="#363636", padx=8, pady=5)
+        card.pack(fill="x", pady=3)
+        tk.Label(
+            card,
+            text=title,
+            bg="#363636",
+            fg="#9CDCFE",
+            font=("Segoe UI", 7, "bold"),
+            anchor="w",
+        ).pack(fill="x")
+        tk.Label(
+            card,
+            textvariable=value_var,
+            bg="#363636",
+            fg=self._FG_MAIN,
+            font=("Segoe UI", 10, "bold"),
+            anchor="w",
+        ).pack(fill="x", pady=(2, 0))
+
+    def _render_dashboard(self, data):
+        self.dashboard_data = data
+        self.dashboard_total_var.set(
+            f"{data['total_files']:,}".replace(",", ".")
+        )
+        self.dashboard_size_var.set(self._format_dashboard_size(data["total_bytes"]))
+
+        last_modified = data["last_modified"]
+        if last_modified:
+            try:
+                from datetime import datetime
+
+                last_modified = datetime.fromisoformat(
+                    str(last_modified).replace(" ", "T")
+                ).strftime("%d/%m/%Y %H:%M")
+            except ValueError:
+                last_modified = str(last_modified)
+        else:
+            last_modified = "Sem registros"
+        self.dashboard_date_var.set(last_modified)
+
+        if data["limit_reached"]:
+            self.dashboard_status_var.set(
+                "Limite de 50.000 atingido; painel baseado nos resultados exibidos."
+            )
+        else:
+            self.dashboard_status_var.set("Resumo dos resultados da busca atual.")
+        self._draw_dashboard_charts()
+
+    @staticmethod
+    def _format_dashboard_size(size_bytes):
+        size = float(size_bytes or 0)
+        for unit in ("B", "KB", "MB", "GB", "TB"):
+            if size < 1024 or unit == "TB":
+                return f"{size:,.1f} {unit}".replace(",", "X").replace(".", ",").replace("X", ".")
+            size /= 1024
+
+    def _draw_dashboard_charts(self, _event=None):
+        if not hasattr(self, "dashboard_chart"):
+            return
+
+        canvas = self.dashboard_chart
+        canvas.delete("all")
+        data = getattr(self, "dashboard_data", None)
+        if not data:
+            return
+
+        width = max(canvas.winfo_width(), 220)
+        y = 12
+
+        for title, rows, color in (
+            ("ARQUIVOS POR ANO", data["by_year"], "#4EC9B0"),
+            ("ARQUIVOS POR SERVIÇO", data["by_service"], "#C586C0"),
+        ):
+            canvas.create_text(
+                2,
+                y,
+                text=title,
+                anchor="nw",
+                fill="#9CDCFE",
+                font=("Segoe UI", 8, "bold"),
+            )
+            y += 22
+            max_count = max((count for _, count in rows), default=0)
+            label_width = min(95, max(65, width // 3))
+            chart_width = max(width - label_width - 42, 20)
+
+            for label, count in rows:
+                label_text = str(label)
+                if len(label_text) > 11:
+                    label_text = label_text[:10] + "…"
+                canvas.create_text(
+                    2,
+                    y + 7,
+                    text=label_text,
+                    anchor="w",
+                    fill=self._FG_MAIN,
+                    font=("Segoe UI", 8),
+                )
+                bar_width = chart_width * count / max_count if max_count else 0
+                canvas.create_rectangle(
+                    label_width,
+                    y + 2,
+                    label_width + bar_width,
+                    y + 13,
+                    fill=color,
+                    outline="",
+                )
+                canvas.create_text(
+                    width - 2,
+                    y + 7,
+                    text=f"{count:,}".replace(",", "."),
+                    anchor="e",
+                    fill=self._FG_MAIN,
+                    font=("Segoe UI", 7),
+                )
+                y += 20
+            y += 12
+
+        canvas.configure(scrollregion=(0, 0, width, y))
 
     def limpar_base(self):
         if not messagebox.askyesno("Atenção", "Tem certeza que deseja APAGAR toda a base local de arquivos?\n\nIsso não deletará os arquivos originais no servidor da ESAQ, apenas o seu cache local."):
@@ -590,6 +1038,7 @@ class App:
         self.btn_buscar.config(state="disabled")
         self.tree.delete(*self.tree.get_children())
         self.search_status_var.set("Buscando...")
+        self.dashboard_status_var.set("Aguardando resultado da busca...")
         LIMIT = 50000
         
         filtros = {}
@@ -620,6 +1069,7 @@ class App:
                 def update_ui_incremental(start_idx=0):
                     if start_idx == 0:
                         self.tree.delete(*self.tree.get_children())
+                        self._update_checkbox_header()
                     
                     # Insere em lotes de 1000 para não travar a interface
                     CHUNK_SIZE = 1000
@@ -648,6 +1098,7 @@ class App:
 
                         row_tag = "evenrow" if (start_idx + row_idx) % 2 == 0 else "oddrow"
                         self.tree.insert("", "end", values=(
+                            "☐",
                             sv("caminho"),
                             sv("servico"),
                             sv("tipo"),
@@ -682,12 +1133,19 @@ class App:
                         self.search_status_var.set(
                             f"✔ {total_str} registro(s) encontrado(s)  |  {tamanho_str}  |  {elapsed:.2f}s{aviso}"
                         )
+                        self._render_dashboard(summarize_search_results(df))
                         if len(df) >= LIMIT:
                             messagebox.showwarning("Resultados Limitados", f"A busca retornou muitos resultados. Apenas os primeiros {LIMIT:,} itens estão sendo exibidos. Por favor, use mais filtros para refinar sua busca.".replace(",", "."))
                         
                 self.root.after(0, update_ui_incremental)
             except Exception as e:
                 self.root.after(0, lambda e=e: messagebox.showerror("Erro", f"Erro na busca:\n{e}"))
+                self.root.after(
+                    0,
+                    lambda: self.dashboard_status_var.set(
+                        "A busca falhou; os indicadores anteriores foram mantidos."
+                    ),
+                )
                 self.root.after(0, lambda: self.btn_buscar.config(state="normal"))
 
         threading.Thread(target=run_search, daemon=True).start()
@@ -755,8 +1213,11 @@ class App:
 
         for idx, (_, iid) in enumerate(items):
             self.tree.move(iid, "", idx)
-            tag = "evenrow" if idx % 2 == 0 else "oddrow"
-            self.tree.item(iid, tags=(tag,))
+            if self.tree.item(iid, "values")[0] == "☑":
+                self.tree.item(iid, tags=("checkedrow",))
+            else:
+                tag = "evenrow" if idx % 2 == 0 else "oddrow"
+                self.tree.item(iid, tags=(tag,))
 
         # Atualiza indicadores visuais nos cabeçalhos
         for c in cols:
@@ -769,47 +1230,234 @@ class App:
         arrow = " ▼" if reverse else " ▲"
         self.tree.heading(col, text=current_text + arrow)
 
+    def _toggle_row_checkbox(self, event):
+        """Alterna a caixa da linha quando o usuário clica na coluna inicial."""
+        if self.tree.identify_region(event.x, event.y) != "cell":
+            return
+        if self.tree.identify_column(event.x) != "#1":
+            return
+        item = self.tree.identify_row(event.y)
+        if not item:
+            return
+        values = list(self.tree.item(item, "values"))
+        values[0] = "☑" if values[0] != "☑" else "☐"
+        self.tree.item(item, values=values)
+        self._update_row_checkbox_color(item)
+        self._update_checkbox_header()
+        return "break"
+
+    def _toggle_all_filtered(self):
+        """Marca todos os resultados visíveis ou desmarca todos se já marcados."""
+        itens = self.tree.get_children("")
+        if not itens:
+            return
+        marcar = not all(self.tree.item(item, "values")[0] == "☑" for item in itens)
+        for item in itens:
+            values = list(self.tree.item(item, "values"))
+            values[0] = "☑" if marcar else "☐"
+            self.tree.item(item, values=values)
+            self._update_row_checkbox_color(item)
+        self._update_checkbox_header()
+
+    def _update_row_checkbox_color(self, item):
+        values = self.tree.item(item, "values")
+        if values and values[0] == "☑":
+            self.tree.item(item, tags=("checkedrow",))
+            return
+        position = self.tree.index(item)
+        self.tree.item(item, tags=("evenrow" if position % 2 == 0 else "oddrow",))
+
+    def _update_checkbox_header(self):
+        itens = self.tree.get_children("")
+        marcados = sum(self.tree.item(item, "values")[0] == "☑" for item in itens)
+        simbolo = "☑" if itens and marcados == len(itens) else "☐"
+        self.tree.heading("marcado", text=simbolo)
+
+    def _checked_paths(self):
+        return [
+            self.tree.item(item, "values")[1]
+            for item in self.tree.get_children("")
+            if self.tree.item(item, "values")[0] == "☑"
+        ]
+
     def download_selecionados(self):
-        selecionados = self.tree.selection()
-        caminhos = [self.tree.item(i)["values"][0] for i in selecionados]
-        self._fazer_download(caminhos)
+        self._fazer_download(self._checked_paths())
 
     def download_todos(self):
         todos = self.tree.get_children()
-        caminhos = [self.tree.item(i)["values"][0] for i in todos]
+        caminhos = [self.tree.item(i)["values"][1] for i in todos]
         self._fazer_download(caminhos)
 
-    def _update_dl_ui(self, current, total, nome):
-        self.dl_progress["value"] = current
-        self.dl_label["text"] = f"Baixando {current}/{total}: {nome}"
+    def _update_dl_ui(self, current, total, nome, transferred=0, file_size=0):
+        fraction = transferred / file_size if file_size else 0
+        self.dl_progress["value"] = current - 1 + fraction
+        if file_size:
+            percent = fraction * 100
+            self.dl_label["text"] = (
+                f"Baixando {current}/{total}: {nome} ({percent:.0f}%)"
+            )
+        else:
+            self.dl_label["text"] = f"Baixando {current}/{total}: {nome}"
 
-    def _fazer_download(self, caminhos):
+    def _update_dl_stats(self, speed, connections):
+        units = ("B/s", "KB/s", "MB/s", "GB/s")
+        value = float(speed)
+        unit = units[0]
+        for candidate in units:
+            unit = candidate
+            if value < 1024 or candidate == units[-1]:
+                break
+            value /= 1024
+        self.dl_stats_label["text"] = f"Velocidade: {value:.1f} {unit} | Conexões ativas: {connections}"
+
+    def pause_download(self):
+        if self.download_running:
+            self.download_pause_event.set()
+            self.dl_label["text"] = "Pausando... os arquivos .part serão preservados"
+            self.queue_pause_button["state"] = "disabled"
+            self.queue_resume_button["state"] = "normal"
+
+    def resume_download(self):
+        if not self.download_runner:
+            return
+        # Se ainda houver workers ativos, apenas libera os que estavam
+        # aguardando. Se a execução já terminou, inicia novamente a fila.
+        self.download_pause_event.clear()
+        self.queue_resume_button["state"] = "disabled"
+        self.queue_pause_button["state"] = "normal"
+        self.dl_label["text"] = "Retomando downloads interrompidos..."
+        if not self.download_running:
+            threading.Thread(target=self.download_runner, daemon=True).start()
+
+    def _download_connection_limit(self):
+        try:
+            return max(1, min(16, int(self.dl_connections_var.get())))
+        except (TypeError, tk.TclError, ValueError):
+            self.dl_connections_var.set(4)
+            return 4
+
+    def _download_segments_per_file(self):
+        try:
+            return max(1, min(16, int(self.dl_segments_var.get())))
+        except (TypeError, tk.TclError, ValueError):
+            self.dl_segments_var.set(4)
+            return 4
+
+    def _resume_persistent_downloads(self):
+        """Retoma automaticamente o primeiro lote pendente ao iniciar o app."""
+        if self.download_running:
+            return
+        pending = self.download_queue.pending()
+        if not pending:
+            return
+        destination = pending[0].get("destination")
+        batch = [item for item in pending if item.get("destination") == destination]
+        paths = [item.get("remote_path") for item in batch if item.get("remote_path")]
+        if paths and destination:
+            segments = max(1, min(16, int(batch[0].get("segments_per_file", 4))))
+            limit = max(segments, min(16, int(batch[0].get("max_connections", 4))))
+            self.dl_connections_var.set(limit)
+            self.dl_segments_var.set(segments)
+            self._fazer_download(paths, destination, persist=False, automatic=True)
+
+    def _close_app(self):
+        if self.download_running:
+            self.download_pause_event.set()
+            self.dl_label["text"] = "Salvando fila de downloads antes de fechar..."
+            self.root.after(100, self._close_app)
+            return
+        self.root.destroy()
+
+    def _fazer_download(self, caminhos, pasta_destino=None, persist=True, automatic=False):
         if not caminhos:
             messagebox.showwarning("Aviso", "Nenhum arquivo selecionado ou listado para download.")
             return
             
-        pasta_destino = filedialog.askdirectory(title="Selecione a pasta para salvar os arquivos")
+        if pasta_destino is None:
+            pasta_destino = filedialog.askdirectory(title="Selecione a pasta para salvar os arquivos")
         if not pasta_destino:
             return # Usuário cancelou a seleção
             
+        if persist:
+            self.download_queue.enqueue(
+                caminhos, pasta_destino, self._download_connection_limit(),
+                self._download_segments_per_file()
+            )
+        self._ensure_download_queue_rows(caminhos, pasta_destino)
+
         self.dl_frame.pack(fill="x", pady=5)
         self.dl_progress["maximum"] = len(caminhos)
         self.dl_progress["value"] = 0
-        self.dl_label["text"] = "Iniciando download..."
+        self.dl_label["text"] = "Retomando fila persistente..." if automatic else "Iniciando download..."
+        self.download_pause_event.clear()
+        self.download_running = False
             
         def update_progress(current, total, nome):
-            self.root.after(0, lambda: self._update_dl_ui(current, total, nome))
+            self.root.after(
+                0, lambda: self._update_dl_ui(current, total, nome)
+            )
+
+        def update_transfer_progress(current, total, nome, transferred, file_size):
+            self.root.after(
+                0,
+                lambda: self._update_dl_ui(
+                    current, total, nome, transferred, file_size
+                ),
+            )
+
+        def update_stats(speed, connections):
+            self.root.after(0, lambda: self._update_queue_connection_stats(speed, connections))
             
         def run_dl():
+            self.download_running = True
             try:
                 from download import download_files
-                download_files(self.cfg, caminhos, pasta_destino, progress_cb=update_progress)
-                self.root.after(0, lambda: messagebox.showinfo("Download", f"{len(caminhos)} arquivo(s) baixado(s) com sucesso em:\n{pasta_destino}"))
+                batch_controls = {
+                    remote: self.download_item_controls[self._queue_key(remote, pasta_destino)]
+                    for remote in caminhos
+                    if self._queue_key(remote, pasta_destino) in self.download_item_controls
+                }
+                downloaded = download_files(
+                    self.cfg,
+                    caminhos,
+                    pasta_destino,
+                    progress_cb=update_progress,
+                    transfer_progress_cb=update_transfer_progress,
+                    pause_event=self.download_pause_event,
+                    max_connections=self._download_connection_limit(),
+                    stats_cb=update_stats,
+                    item_progress_cb=lambda *args: self.root.after(0, lambda args=args: self._download_item_progress(*args)),
+                    item_controls=batch_controls,
+                    segments_per_file=self._download_segments_per_file(),
+                )
+                downloaded_set = {os.path.normcase(os.path.abspath(path)) for path in downloaded}
+                completed = [
+                    remote for remote in caminhos
+                    if os.path.normcase(os.path.abspath(os.path.join(pasta_destino, os.path.basename(remote)))) in downloaded_set
+                ]
+                self.download_queue.mark_completed(completed, pasta_destino)
+                if self.download_pause_event.is_set():
+                    self.root.after(0, lambda: self.dl_label.configure(text="Download pausado. Clique em Retomar para continuar."))
+                    self.root.after(0, lambda: self.queue_resume_button.configure(state="normal"))
+                else:
+                    self.root.after(0, lambda: messagebox.showinfo("Download", f"{len(caminhos)} arquivo(s) baixado(s) com sucesso em:\n{pasta_destino}"))
             except Exception as e:
+                # Um lote pode ter concluído parte dos arquivos antes de uma falha.
+                completed = [
+                    remote for remote in caminhos
+                    if os.path.exists(os.path.join(pasta_destino, os.path.basename(remote)))
+                    and not os.path.exists(os.path.join(pasta_destino, os.path.basename(remote)) + ".part")
+                ]
+                self.download_queue.mark_completed(completed, pasta_destino)
                 self.root.after(0, lambda e=e: messagebox.showerror("Erro", f"Falha no download:\n{e}"))
             finally:
+                self.download_running = False
                 self.root.after(0, self.dl_frame.pack_forget)
-                
+                if self.download_pause_event.is_set():
+                    self.root.after(0, lambda: self.dl_frame.pack(fill="x", pady=5))
+                    self.root.after(0, lambda: self.queue_pause_button.configure(state="disabled"))
+
+        self.download_runner = run_dl
         threading.Thread(target=run_dl, daemon=True).start()
 
     # =========================
@@ -824,11 +1472,10 @@ class App:
             return
 
         if selecionados_apenas:
-            selected = self.tree.selection()
-            if not selected:
+            caminhos = self._checked_paths()
+            if not caminhos:
                 messagebox.showwarning("Seleção", "Nenhum arquivo selecionado.")
                 return
-            caminhos = [self.tree.item(i)['values'][0] for i in selected]
             df_subset = self.last_search_df[self.last_search_df['caminho'].isin(caminhos)]
         else:
             caminhos = self.last_search_df['caminho'].tolist()
@@ -840,20 +1487,48 @@ class App:
         if not pasta_destino: return
 
         self.dl_progress["value"] = 0
+        self.dl_progress["maximum"] = len(caminhos)
         self.dl_frame.pack(fill="x", pady=5)
+        self.download_pause_event.clear()
         
-        def update_progress(atual, total, nome):
-            pct = (atual / total) * 100
-            self.root.after(0, lambda: self.dl_progress.configure(value=pct))
-            self.root.after(0, lambda: self.dl_label.configure(text=f"Baixando {atual}/{total}: {nome}"))
+        def update_progress(current, total, nome):
+            self.root.after(
+                0, lambda: self._update_dl_ui(current, total, nome)
+            )
+
+        def update_transfer_progress(current, total, nome, transferred, file_size):
+            self.root.after(
+                0,
+                lambda: self._update_dl_ui(
+                    current, total, nome, transferred, file_size
+                ),
+            )
+
+        def update_stats(speed, connections):
+            self.root.after(0, lambda: self._update_dl_stats(speed, connections))
 
         def run_dl_and_merge():
+            self.download_running = True
             try:
                 from download import download_files
                 from merger import process_merge
                 
                 # 1. Download
-                download_files(self.cfg, caminhos, pasta_destino, progress_cb=update_progress)
+                download_files(
+                    self.cfg,
+                    caminhos,
+                    pasta_destino,
+                    progress_cb=update_progress,
+                    transfer_progress_cb=update_transfer_progress,
+                    pause_event=self.download_pause_event,
+                    max_connections=self._download_connection_limit(),
+                    stats_cb=update_stats,
+                    segments_per_file=self._download_segments_per_file(),
+                )
+
+                if self.download_pause_event.is_set():
+                    self.root.after(0, lambda: self.dl_label.configure(text="Download pausado. Clique em Retomar para continuar."))
+                    return
                 
                 # Prepara dados para a união baseando-se no que foi baixado e nos metadados do DB
                 download_items = []
@@ -877,6 +1552,11 @@ class App:
             except Exception as e:
                 self.root.after(0, lambda e=e: messagebox.showerror("Erro", f"Falha no processo:\n{e}"))
             finally:
+                self.download_running = False
                 self.root.after(0, self.dl_frame.pack_forget)
+                if self.download_pause_event.is_set():
+                    self.root.after(0, lambda: self.dl_frame.pack(fill="x", pady=5))
+                    self.root.after(0, lambda: self.queue_pause_button.configure(state="disabled"))
 
+        self.download_runner = run_dl_and_merge
         threading.Thread(target=run_dl_and_merge, daemon=True).start()

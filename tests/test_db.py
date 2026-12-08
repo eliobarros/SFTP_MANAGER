@@ -15,7 +15,15 @@ class InitDbTests(unittest.TestCase):
             conn.execute("""
                 CREATE TABLE arquivos (
                     caminho TEXT PRIMARY KEY,
-                    indicadores TEXT
+                    indicadores TEXT,
+                    servico TEXT,
+                    tipo TEXT,
+                    subtipo TEXT,
+                    prestadora TEXT,
+                    ano TEXT,
+                    mes TEXT,
+                    base TEXT,
+                    granularidade TEXT
                 )
             """)
             conn.execute(
@@ -30,6 +38,7 @@ class InitDbTests(unittest.TestCase):
                 )
             """)
             conn.execute("CREATE TABLE arquivos_old (indicadores TEXT)")
+            conn.execute("CREATE INDEX idx_prestadora ON arquivos_old(indicadores)")
             conn.execute("""
                 CREATE TRIGGER arquivos_ai AFTER INSERT ON arquivos_old BEGIN
                     SELECT 1;
@@ -66,6 +75,17 @@ class InitDbTests(unittest.TestCase):
                 ).fetchone()[0],
                 3,
             )
+            index_names = {
+                row[1]: row[2]
+                for row in conn.execute("PRAGMA index_list('arquivos')")
+            }
+            self.assertEqual(index_names["idx_prestadora"], 0)
+            self.assertEqual(index_names["idx_prestadora_ano"], 0)
+            self.assertIn("idx_search_tipo", index_names)
+            self.assertIn("idx_filtros_classificacao", index_names)
+            self.assertIn("idx_ano_mes", index_names)
+            self.assertIn("idx_base_lower", index_names)
+            self.assertIn("idx_granularidade_lower", index_names)
             conn.execute(
                 "INSERT INTO arquivos(caminho, indicadores) VALUES(?, ?)",
                 ("novo.csv", "IND4"),

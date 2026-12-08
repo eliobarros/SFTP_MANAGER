@@ -188,30 +188,28 @@ def search_files(filters, limit=50000):
     conn.close()
 
     if not df.empty:
-        # Calcula régua de processamento (Régua 1 / Régua 2 / Fora Régua)
-        df["status_entrega"] = df.apply(
-            lambda row: _classificar_regua_processamento(
-                row.get("data_modificacao"),
-                row.get("ano"),
-                row.get("mes")
-            ),
-            axis=1
-        )
+        df["status_entrega"] = [
+            _classificar_regua_processamento(data_modificacao, ano, mes)
+            for data_modificacao, ano, mes in zip(
+                df["data_modificacao"], df["ano"], df["mes"]
+            )
+        ]
 
         # Deriva campo `selo` a partir de `base` e `granularidade` quando aplicável;
         # caso contrário tenta detectar a partir do nome do arquivo
-        def _derive_selo(row):
-            b = str(row.get("base") or "").strip().lower()
-            g = str(row.get("granularidade") or "").strip().lower()
-            if b == 'selo':
-                if g:
-                    return f"SELO {g.upper()}"
-                return "SELO"
-            # fallback para detecção por nome
-            s = _classificar_selo_from_path(row.get("caminho"))
-            return s or ""
+        def _derive_selo(base, granularidade, caminho):
+            b = str(base or "").strip().lower()
+            g = str(granularidade or "").strip().lower()
+            if b == "selo":
+                return f"SELO {g.upper()}" if g else "SELO"
+            return _classificar_selo_from_path(caminho) or ""
 
-        df["selo"] = df.apply(_derive_selo, axis=1)
+        df["selo"] = [
+            _derive_selo(base, granularidade, caminho)
+            for base, granularidade, caminho in zip(
+                df["base"], df["granularidade"], df["caminho"]
+            )
+        ]
 
         # Aplica filtro de status (se selecionado)
         status_filter = filters.get("status_entrega")

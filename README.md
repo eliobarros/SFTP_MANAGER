@@ -84,8 +84,23 @@ Filtros disponíveis:
   - 1 arquivo
   - múltiplos arquivos
   - todos os resultados filtrados
+- A interface informa o arquivo atual e o percentual transferido.
+- Downloads usam um limite configurável de 1 a 16 conexões SFTP simultâneas, exibindo velocidade agregada e conexões ativas.
+- Cada arquivo pode ser dividido em até 16 seções paralelas; a configuração padrão de teste é 4 seções por arquivo.
+- O botão Pausar preserva arquivos temporários `.part`; Retomar continua do byte já recebido, inclusive após fechar e abrir o aplicativo.
+- A fila de downloads é persistida em `download_queue.json`; ao iniciar novamente, os lotes pendentes são retomados automaticamente.
+- A aba Fila de Downloads exibe status por arquivo, tamanho, velocidade, conexões, progresso individual e progresso geral.
+- A fila possui controles globais e controles por arquivo para pausar, retomar ou cancelar downloads.
+- Após a transferência, cada arquivo passa por conferência de tamanho e recebe o status `Conferido`.
+- Ao terminar cada arquivo, o tamanho local é comparado ao tamanho informado pelo servidor. Falhas são repetidas automaticamente até 3 tentativas.
 - A união só pode combinar CSVs com os mesmos campos, na mesma ordem.
   Layouts diferentes são gravados em arquivos unificados separados.
+
+### 📊 Painel BI lateral
+
+A lateral da aba Busca resume os resultados atuais: quantidade e volume analisados,
+modificação mais recente e distribuições por ano e serviço. O painel acompanha os
+filtros da busca e usa os resultados exibidos, limitados a 50.000 registros.
 
 ---
 
@@ -112,6 +127,4 @@ python main.py
 
 🧠 Roadmap
 - Cache incremental inteligente
-- Painel BI lateral
-- Barra de progresso de download
 - Agrupamento de indicadores
